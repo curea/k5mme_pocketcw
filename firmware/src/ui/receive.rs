@@ -337,9 +337,25 @@ impl Ui {
         }
     }
 
-    pub(super) fn receive_key(&mut self, lcd: &mut Lcd, down: bool, at_ms: u32, dit_ms: u16) {
+    pub(super) fn receive_key(&mut self, lcd: &mut Lcd, s: &Settings, down: bool, at_ms: u32, dit_ms: u16) {
         let Some(Session::Receive(rx)) = &mut self.session else { return };
-        if matches!(rx.state, State::Between | State::Paused | State::NoPack) {
+        if matches!(rx.state, State::Paused | State::NoPack) {
+            return;
+        }
+        if rx.state == State::Between {
+            // A late answer to a group you had not started on still counts: the group reopens.
+            if down && rx.silent.take().is_some() {
+                if let Some(row) = rx.rows.iter_mut().rfind(|row| row.is_some()) {
+                    *row = None;
+                }
+                rx.state = State::Copying;
+                rx.deadline = None;
+                self.draw_receive_rows(lcd);
+                self.draw_receive_now(lcd);
+                return;
+            }
+            // The next group waits while you are still sending.
+            rx.deadline = (!down).then(|| wait_end(s, at_ms, dit_ms));
             return;
         }
         let was = rx.state;
@@ -351,7 +367,7 @@ impl Ui {
                 rx.deadline = None;
             }
         } else if rx.state == State::Copying {
-            rx.deadline = Some(copy_end(at_ms, dit_ms));
+            rx.deadline = Some(wait_end(s, at_ms, dit_ms));
         }
         if rx.state != was {
             self.draw_receive_now(lcd);
@@ -373,7 +389,7 @@ impl Ui {
         if !matches!(rx.state, State::Copying | State::Waiting | State::Playing) || head_playing {
             return;
         }
-        if decoded.write_to(&mut rx.copy) {
+        if decoded.copy_to(&mut rx.copy) {
             self.draw_receive_now(lcd);
         }
     }
@@ -582,5 +598,13 @@ pub(super) fn session_line(right: u16, total: u16, hint: &str) -> FootLine {
         FootLine::format(format_args!("SESSION {}%  {} CHARS", right as u32 * 100 / total as u32, total))
     } else {
         FootLine::format(format_args!("{hint}"))
+    }
+}
+
+/// When your copy ends, or the next group may start, if the key stays up from `up_at_ms`.
+fn wait_end(s: &Settings, up_at_ms: u32, dit_ms: u16) -> u32 {
+    match s.copy_wait {
+        0 => copy_end(up_at_ms, dit_ms),
+        seconds => up_at_ms.wrapping_add(seconds as u32 * 1000),
     }
 }

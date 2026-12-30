@@ -76,6 +76,16 @@ Three copies in a row all right move you up one rung. Three copies in a row unde
 
 The words come from the content pack: ham words and common English words. HEAD needs the content pack, as NINJA does. The device keeps your rung, also after you turn it off.
 
+## When the next group starts
+
+The drill scores your copy when your key stays up for the COPY WAIT time of the RECEIVE [settings](settings.md#receive). You have 5 seconds to start your copy. If you start later, but before the next group, it still counts.
+
+Once you have started, a pause as long as COPY WAIT ends your copy. If you key again before the next group starts, the drill waits until you stop, for that time again. What you key then does not count.
+
+## Erase a mistake
+
+Send the error signal, 8 dots, to erase the last character of your copy. Send it again to erase one more. It works until the drill scores your copy.
+
 ## The Koch method
 
 The KOCH drill starts at level 2, with K and M. You move up one level when you copy at least 90 % right over 50 characters. Each level adds the next character in this order:

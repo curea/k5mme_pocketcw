@@ -69,6 +69,7 @@ Noise and fading play in the receive drills, the ragchew, and on the POTA, SOTA 
 | - | - | - | - |
 | CHAR SPEED | MATCH, 5 to 40 WPM | MATCH | The speed of each character the device sends you: the drills, the ragchew, and the stations of POTA, SOTA and HUNT. MATCH uses your keyer SPEED. |
 | FARNSWORTH | OFF, 5 to 40 WPM | OFF | Longer gaps between characters and words, so the text comes at this slower overall speed. It never goes above CHAR SPEED. |
+| COPY WAIT | AUTO, 2 to 10 SEC | AUTO | How long your key stays up before a [receive drill](receive.md) scores your copy and goes on. AUTO is 21 dot lengths, about 1.3 seconds at 20 WPM. |
 
 ## DRILLS
 

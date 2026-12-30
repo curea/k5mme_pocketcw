@@ -26,6 +26,8 @@ const _: () = assert!(WRONG_Y + 12 < INPUT_Y);
 /// Silence before the first round, and between your answer and the next one.
 const START_MS: u32 = 600;
 const ROUND_MS: u32 = 1200;
+/// The shortest time a slip waits for the error signal after your key comes up.
+const ERASE_MS: u32 = 3000;
 
 /// The state the softkeys and the best score go by.
 pub(super) fn game_state(state: State) -> downpour::State {
@@ -66,7 +68,7 @@ impl Ui {
             let y = GRID_Y + (i / PER_ROW) as i32 * CELL_H;
             let color = if i < game.got() {
                 GOOD
-            } else if over && i == game.got() {
+            } else if i == game.got() && (over || game.wrong().is_some()) {
                 BAD
             } else {
                 t.muted
@@ -74,7 +76,10 @@ impl Ui {
             let tile = mix(color, t.bg, 80);
             rect(lcd, x + 1, y, CELL_W - 2, CELL_H - 3, tile);
             rect(lcd, x + 1, y + CELL_H - 5, CELL_W - 2, 2, color);
-            if i < game.got() || over {
+            // A slip shows what you keyed until the game ends.
+            let slip = game.wrong().filter(|_| !over && i == game.got());
+            let c = slip.unwrap_or(c);
+            if i < game.got() || over || slip.is_some() {
                 draw_char(lcd, &SMALL, x + (CELL_W - char_cells(c) as i32 * CHAR_W) / 2, y + 3, c, t.fg, tile);
             }
         }
@@ -88,6 +93,10 @@ impl Ui {
                 _ => Text::format(format_args!("YOU GOT THE WHOLE SEQUENCE")),
             };
             tiny(lcd, 2, WRONG_Y, line.as_str(), t.fg, t.bg);
+        } else {
+            let line = if game.wrong().is_some() { "8 DOTS TO ERASE" } else { "" };
+            rect(lcd, 0, WRONG_Y, MAIN, 12, t.bg);
+            tiny(lcd, 2, WRONG_Y, line, t.fg, t.bg);
         }
     }
 
@@ -140,11 +149,28 @@ impl Ui {
         self.draw_badge(lcd, false);
     }
 
+    /// A slip waits while you key.
+    pub(super) fn echo_key(&mut self, s: &Settings, down: bool, at_ms: u32) {
+        let slipped = self.echo.state() == State::Answering && self.echo.wrong().is_some();
+        self.echo_deadline = (slipped && !down).then(|| at_ms.wrapping_add(erase_ms(s)));
+    }
+
+    pub(super) fn echo_timeout(&mut self, lcd: &mut Lcd, s: &Settings) {
+        self.echo_deadline = None;
+        if self.echo.give_up() {
+            self.draw(lcd, s);
+        }
+    }
+
     pub(super) fn echo_decoded(&mut self, lcd: &mut Lcd, s: &Settings, decoded: Decoded) {
         let Decoded::Char(c) = decoded else { return };
-        match self.echo.key(c) {
+        let answer = self.echo.key(c);
+        if answer.is_some() {
+            self.echo_deadline = (answer == Some(Answer::Slip)).then(|| self.now_ms.wrapping_add(erase_ms(s)));
+        }
+        match answer {
             None => {}
-            Some(Answer::Right) => self.draw_echo_cells(lcd),
+            Some(Answer::Right | Answer::Slip | Answer::Erased) => self.draw_echo_cells(lcd),
             Some(Answer::Round) => {
                 self.send_echo(s, ROUND_MS);
                 self.draw(lcd, s);
@@ -152,4 +178,8 @@ impl Ui {
             Some(Answer::Wrong | Answer::Done) => self.draw(lcd, s),
         }
     }
+}
+
+fn erase_ms(s: &Settings) -> u32 {
+    ERASE_MS.max(s.copy_wait as u32 * 1000)
 }

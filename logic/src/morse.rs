@@ -22,6 +22,8 @@ const PROSIGNS: [(&str, &str); 9] = [
     ("<HH>", "........"),
 ];
 const FIRST_PROSIGN: u8 = 0x01;
+/// The error signal, `<HH>`: eight dots.
+pub const ERROR: u8 = FIRST_PROSIGN + 8;
 /// Length of a prosign written in text: `<AR>`.
 const PROSIGN_TEXT_LEN: usize = 4;
 
@@ -131,6 +133,7 @@ mod tests {
     fn error_signal_is_eight_dots() {
         let hh = decode("........").unwrap();
         assert_eq!((text(&hh), prosign_letters(hh)), ("<HH>", Some("HH")));
+        assert_eq!(hh, ERROR);
     }
 
     #[test]

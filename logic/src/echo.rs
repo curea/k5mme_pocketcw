@@ -1,5 +1,5 @@
 //! ECHO: the device sends a sequence of characters and you key it back. Each round that you get
-//! right adds one character, and the first mistake ends the game.
+//! right adds one character, and the first mistake you do not erase ends the game.
 
 use core::fmt::Write;
 
@@ -27,6 +27,9 @@ pub enum State {
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Answer {
     Right,
+    /// Not the next character: the error signal takes it back, anything else ends the game.
+    Slip,
+    Erased,
     /// The whole sequence was right, and a longer one comes next.
     Round,
     Wrong,
@@ -157,6 +160,8 @@ impl Echo {
     }
 
     pub fn pause(&mut self) {
+        // A pause is no way out of a slip.
+        self.give_up();
         if self.running() {
             self.state = State::Paused;
         }
@@ -170,15 +175,34 @@ impl Echo {
         }
     }
 
+    /// A slip you have not erased ends the game. True when it did.
+    pub fn give_up(&mut self) -> bool {
+        let slipped = self.state == State::Answering && self.wrong.is_some();
+        if slipped {
+            self.state = State::Over;
+        }
+        slipped
+    }
+
     /// You keyed `c`; None when it is not your turn.
     pub fn key(&mut self, c: u8) -> Option<Answer> {
         if self.state != State::Answering {
             return None;
         }
+        if self.wrong.is_some() {
+            if c != morse::ERROR {
+                self.state = State::Over;
+                return Some(Answer::Wrong);
+            }
+            self.wrong = None;
+            return Some(Answer::Erased);
+        }
+        if c == morse::ERROR {
+            return None;
+        }
         if !c.eq_ignore_ascii_case(&self.sequence[self.got as usize]) {
             self.wrong = Some(c);
-            self.state = State::Over;
-            return Some(Answer::Wrong);
+            return Some(Answer::Slip);
         }
         self.got += 1;
         if self.got < self.len {
@@ -225,11 +249,25 @@ mod tests {
     }
 
     #[test]
-    fn a_mistake_ends_the_game() {
+    fn a_slip_can_be_erased() {
         let mut game = running();
         game.played();
-        assert_eq!(game.key(b'?'), Some(Answer::Wrong));
+        assert_eq!(game.key(b'?'), Some(Answer::Slip));
+        assert_eq!(game.key(morse::ERROR), Some(Answer::Erased));
+        assert_eq!(game.key(game.sequence()[0]), Some(Answer::Round));
+    }
+
+    #[test]
+    fn a_slip_left_alone_ends_the_game() {
+        let mut game = running();
+        game.played();
+        game.key(b'?');
+        assert!(game.give_up());
         assert_eq!((game.state(), game.wrong(), game.score()), (State::Over, Some(b'?'), 0));
+        game.start(Chars::Letters, 7);
+        game.played();
+        game.key(b'?');
+        assert_eq!(game.key(b'?'), Some(Answer::Wrong));
     }
 
     #[test]

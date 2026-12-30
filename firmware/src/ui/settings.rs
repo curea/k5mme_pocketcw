@@ -52,7 +52,7 @@ enum Row {
 }
 
 /// Each row: its name, what it is, and the footer line that says what it does.
-const ROWS: [(&str, Row, &str); 40] = [
+const ROWS: [(&str, Row, &str); 41] = [
     ("KEYER", Row::Section(Section::Keyer), ""),
     ("MODE", Row::Value(Field::Mode), "IAMBIC A OR B, OR STRAIGHT/SIDESWIPER"),
     ("PADDLES", Row::Value(Field::Swap), "WHICH LEVER SENDS DITS"),
@@ -69,6 +69,7 @@ const ROWS: [(&str, Row, &str); 40] = [
     ("RECEIVE", Row::Section(Section::Receive), ""),
     ("CHAR SPEED", Row::Value(Field::RxSpeed), "DRILLS AND STATIONS  MATCH: YOURS"),
     ("FARNSWORTH", Row::Value(Field::RxEffective), "LOWER IT FOR LONGER GAPS"),
+    ("COPY WAIT", Row::Value(Field::CopyWait), "SILENCE BEFORE A DRILL SCORES YOU"),
     ("DRILLS", Row::Section(Section::Drills), ""),
     ("CHEW SHOWS", Row::Value(Field::Reveal), "WHEN A RAGCHEW'S TEXT SHOWS"),
     ("NINJA WORDS", Row::Value(Field::NinjaWords), "NINJA PICKS FROM THIS MANY WORDS"),
@@ -382,6 +383,8 @@ pub(super) fn value(s: &Settings, field: Field) -> Text<{ config::SHOWN_LEN }> {
         Field::RxSpeed => write!(t, "{} WPM", s.rx_wpm),
         Field::RxEffective if s.rx_effective == 0 => write!(t, "OFF"),
         Field::RxEffective => write!(t, "{} WPM", s.rx_effective),
+        Field::CopyWait if s.copy_wait == 0 => write!(t, "AUTO"),
+        Field::CopyWait => write!(t, "{} SEC", s.copy_wait),
         Field::Pileup => write!(
             t,
             "{}",

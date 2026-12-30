@@ -50,7 +50,7 @@ One word gap after the text ends, the device sends `SENT`. By then the decoder h
 
 ## Settings
 
-A name is a settings row with `_` for each space: `MODE`, `PADDLES`, `SPEED`, `KEY_OUT`, `OUT_TYPE`, `OUT_LINES`, `USB_OUT`, `TONE`, `VOLUME`, `WAVE`, `NOISE`, `FADING`, `CHAR_SPEED`, `FARNSWORTH`, `CHEW_SHOWS`, `NINJA_WORDS`, `DECODER_BOARD`, `PILEUP`, `FIST`, `SPEED_SPREAD`, `STYLE`, `PALETTE`, `BRIGHTNESS` and `F1_HOLD`. A value is what the row shows, without `WPM`, `HZ` or `%`: `IAMBIC B`, `ON`, `25`, `MATCH`.
+A name is a settings row with `_` for each space: `MODE`, `PADDLES`, `SPEED`, `KEY_OUT`, `OUT_TYPE`, `OUT_LINES`, `USB_OUT`, `TONE`, `VOLUME`, `WAVE`, `NOISE`, `FADING`, `CHAR_SPEED`, `FARNSWORTH`, `COPY_WAIT`, `CHEW_SHOWS`, `NINJA_WORDS`, `DECODER_BOARD`, `PILEUP`, `FIST`, `SPEED_SPREAD`, `STYLE`, `PALETTE`, `BRIGHTNESS` and `F1_HOLD`. A value is what the row shows, without `WPM`, `HZ` or `%`: `IAMBIC B`, `ON`, `25`, `MATCH`.
 
 The memories have their own names:
 

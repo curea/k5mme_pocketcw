@@ -1381,7 +1381,8 @@ mod app {
         let _ = write!(lines[4], "keyer {mode} {}wpm", settings.wpm);
         let _ = write!(lines[5], "adc   battery");
         let results = [
-            startup.flash_kb == 256,
+            // Larger parts exist, and the image fits in the first 256 KB of any of them.
+            startup.flash_kb >= 256,
             startup.clock == Some(clock::Source::Crystal),
             startup.codec_ok,
             startup.eeprom_ok,

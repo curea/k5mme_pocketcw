@@ -1,10 +1,12 @@
 # Echo
 
-A memory and copy game. The device sends one character, and you key it back. Then it sends that character and a second one, and you key both back. Each round adds one character. The first wrong character ends the game.
+A memory and copy game. The device sends one character, and you key it back. Then it sends that character and a second one, and you key both back. Each round adds one character. A wrong character ends the game, unless you erase it.
 
 To open it, pick GAMES in the [menu](menu.md), then ECHO, then press F3 (GO).
 
-Wait while the badge reads `LISTEN`, and key when it reads `YOUR TURN`. There is no time limit. Each character you get right shows in its cell. When the game ends, the whole sequence shows, with what you keyed and what it wanted.
+Wait while the badge reads `LISTEN`, and key when it reads `YOUR TURN`. There is no time limit.
+
+A wrong character shows red in its cell. To erase it, send the error signal, 8 dots, and then key the right one. The game ends if you key any other character, or if your key stays up for 3 seconds, or for COPY WAIT when that is longer. Each character you get right shows in its cell. When the game ends, the whole sequence shows, with what you keyed and what it wanted.
 
 The score is the longest sequence you keyed back, up to 48 characters. BEST is your highest score. The device saves it when the game stops, and keeps it after you turn it off. Hold F2 (CLEAR) to set it to 0.
 

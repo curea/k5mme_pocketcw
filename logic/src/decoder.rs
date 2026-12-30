@@ -28,6 +28,23 @@ impl Decoded {
         };
         text.write_str(written).is_ok()
     }
+
+    /// As `write_to`, but the error signal takes the last character back out of `text`.
+    pub fn copy_to<const N: usize>(&self, text: &mut Text<N>) -> bool {
+        if *self != Decoded::Char(morse::ERROR) {
+            return self.write_to(text);
+        }
+        while text.as_str().ends_with(' ') {
+            text.pop();
+        }
+        // A prosign is written as `<AR>`, and goes whole.
+        let prosign = text.as_str().ends_with('>');
+        let mut erased = text.pop();
+        while prosign && erased.is_some_and(|c| c != '<') {
+            erased = text.pop();
+        }
+        erased.is_some()
+    }
 }
 
 /// Key-up silence that ends your over or copy: three word gaps.
@@ -141,6 +158,21 @@ impl KeyDecoder {
 mod tests {
     extern crate std;
     use super::*;
+
+    #[test]
+    fn the_error_signal_erases_one_character() {
+        let mut text = Text::<16>::new();
+        let erase = Decoded::Char(morse::ERROR);
+        assert!(!erase.copy_to(&mut text));
+        let ar = morse::chars(b"<AR>").next().unwrap();
+        for d in [Decoded::Char(b'K'), Decoded::Char(ar), Decoded::Unknown, Decoded::Space] {
+            d.copy_to(&mut text);
+        }
+        for left in ["K<AR>", "K", ""] {
+            assert!(erase.copy_to(&mut text));
+            assert_eq!(text.as_str(), left);
+        }
+    }
     use crate::keyer::{Contacts, Keyer, Mode};
     use std::vec::Vec;
 
