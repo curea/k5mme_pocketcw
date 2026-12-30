@@ -185,6 +185,8 @@ pub struct Ui {
     downpour: Downpour,
     qrm: Qrm,
     echo: Echo,
+    /// When an ECHO slip that was not erased ends the game.
+    echo_deadline: Option<u32>,
     /// The best scores as last saved.
     best_saved: [u16; best::GAMES],
     /// The mark left where you cleared a character, until the next step.
@@ -271,6 +273,7 @@ impl Ui {
             downpour: Downpour::new(),
             qrm: Qrm::new(),
             echo: Echo::new(),
+            echo_deadline: None,
             best_saved: [0; best::GAMES],
             spark: None,
             letters,
@@ -585,8 +588,9 @@ impl Ui {
                 match self.screen {
                     Screen::Qso => self.qso_key(down, at_ms, dit),
                     Screen::Hunt => self.hunt_key(down, at_ms, dit),
-                    Screen::Receive => self.receive_key(lcd, down, at_ms, dit),
+                    Screen::Receive => self.receive_key(lcd, s, down, at_ms, dit),
                     Screen::Ragchew => self.ragchew_key(lcd, s, down, at_ms, dit),
+                    Screen::Echo => self.echo_key(s, down, at_ms),
                     _ => {}
                 }
             }
@@ -713,6 +717,7 @@ impl Ui {
             (Screen::Home, _) => self.sending?.again_at,
             (Screen::Downpour, _) => self.downpour.deadline(),
             (Screen::Qrm, _) => self.qrm.deadline(),
+            (Screen::Echo, _) => self.echo_deadline,
             _ => None,
         }
     }
@@ -744,6 +749,7 @@ impl Ui {
             Screen::Home => self.memory_timeout(lcd, s),
             Screen::Downpour => self.downpour_timeout(lcd, s, now_ms),
             Screen::Qrm => self.qrm_timeout(lcd, s, now_ms),
+            Screen::Echo => self.echo_timeout(lcd, s),
             _ => {}
         }
     }

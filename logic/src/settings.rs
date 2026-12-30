@@ -140,6 +140,8 @@ pub struct Settings {
     pub last_practice: Option<Practice>,
     /// The HEAD rung, from `FIRST_RUNG`.
     pub head_rung: u8,
+    /// Seconds your key stays up before a drill scores your copy; 0 goes by your speed.
+    pub copy_wait: u8,
 }
 
 pub const MAX_VOLUME: u8 = volume::MAX_LEVEL;
@@ -155,6 +157,9 @@ pub const CALLSIGN_LEN: usize = 10;
 pub const MIN_BRIGHTNESS: u8 = 1;
 pub const MAX_BRIGHTNESS: u8 = 10;
 pub const NINJA_WORDS_STEP: u16 = 100;
+/// The shortest and longest set `copy_wait`.
+pub const MIN_COPY_WAIT: u8 = 2;
+pub const MAX_COPY_WAIT: u8 = 10;
 pub const MIN_NINJA_WORDS: u16 = NINJA_WORDS_STEP;
 /// About the words in the content pack.
 pub const MAX_NINJA_WORDS: u16 = 3000;
@@ -189,6 +194,7 @@ pub enum Field {
     UsbOut,
     NinjaWords,
     Shortcut,
+    CopyWait,
 }
 
 impl Default for Settings {
@@ -201,7 +207,7 @@ impl Default for Settings {
             palette: 0, callsign, rx_wpm: 0, rx_effective: 0, pileup: Pileup::TakeTurns, human_fist: true,
             spread: true, reveal_lines: false, brightness: MAX_BRIGHTNESS, square: false, noise: 0, fading: 0,
             decoder_board: false, usb_out: UsbOut::Off, ninja_words: 500, shortcut: Shortcut::KeyOut,
-            last_practice: None, head_rung: FIRST_RUNG,
+            last_practice: None, head_rung: FIRST_RUNG, copy_wait: 0,
         }
     }
 }
@@ -231,7 +237,8 @@ const NINJA_AT: usize = COUNT_AT + 1;
 const SHORTCUT_AT: usize = NINJA_AT + 1;
 const PRACTICE_AT: usize = SHORTCUT_AT + 1;
 const RUNG_AT: usize = PRACTICE_AT + 1;
-pub const RECORD_LEN: usize = RUNG_AT + 1 + record::OVERHEAD;
+const COPY_WAIT_AT: usize = RUNG_AT + 1;
+pub const RECORD_LEN: usize = COPY_WAIT_AT + 1 + record::OVERHEAD;
 /// Settings are kept in two copies and saved to them in turn, so a save cut off by power loss
 /// leaves the other copy whole. A save with count `n` goes to copy `n % COPIES`.
 pub const COPIES: usize = 2;
@@ -248,7 +255,7 @@ impl Settings {
     /// it once that exists), style, palette, callsign, receive speed, effective speed, QSO and
     /// ragchew flags, brightness, sound flags (bit 0 square), noise, fading, hardware flags, save
     /// count, NINJA words in hundreds, the F1 hold's index in `SHORTCUTS`, the last practice's
-    /// index in `PRACTICES` plus one, the HEAD rung.
+    /// index in `PRACTICES` plus one, the HEAD rung, the copy wait.
     pub fn encode(&self, count: u8) -> [u8; RECORD_LEN] {
         let mode = match self.mode {
             Mode::IambicA => 0,
@@ -286,6 +293,7 @@ impl Settings {
         body[SHORTCUT_AT] = SHORTCUTS.iter().position(|&c| c == self.shortcut).unwrap_or(0) as u8;
         body[PRACTICE_AT] = self.last_practice.and_then(|p| PRACTICES.iter().position(|&q| q == p)).map_or(0, |i| i as u8 + 1);
         body[RUNG_AT] = self.head_rung;
+        body[COPY_WAIT_AT] = self.copy_wait;
         frame(&mut record, MAGIC, VERSION);
         record
     }
@@ -368,6 +376,7 @@ impl Settings {
         let last_practice = body.get(PRACTICE_AT).and_then(|&i| PRACTICES.get((i as usize).checked_sub(1)?)).copied();
         let rungs = FIRST_RUNG..=RUNGS.len() as u8;
         let head_rung = body.get(RUNG_AT).copied().filter(|r| rungs.contains(r)).unwrap_or(FIRST_RUNG);
+        let copy_wait = body.get(COPY_WAIT_AT).copied().filter(|w| (MIN_COPY_WAIT..=MAX_COPY_WAIT).contains(w)).unwrap_or(0);
         let hardware = if len >= BODY_LEN { body[V6_BODY] } else { defaults.decoder_board as u8 };
         let stored = hardware >> USB_OUT_SHIFT & USB_OUT_MASK;
         // A value from later firmware turns USB off instead of dropping the whole record.
@@ -412,6 +421,7 @@ impl Settings {
             shortcut,
             last_practice,
             head_rung,
+            copy_wait,
         };
         let in_range = (MIN_WPM..=MAX_WPM).contains(&settings.wpm)
             && settings.volume <= MAX_VOLUME
@@ -490,6 +500,12 @@ impl Settings {
             Field::NinjaWords => {
                 let words = self.ninja_words as i32 + d * NINJA_WORDS_STEP as i32;
                 self.ninja_words = words.clamp(MIN_NINJA_WORDS as i32, MAX_NINJA_WORDS as i32) as u16;
+            }
+            Field::CopyWait => {
+                // AUTO, then each second from the shortest.
+                let step = if self.copy_wait == 0 { 0 } else { (self.copy_wait - MIN_COPY_WAIT) as i32 + 1 };
+                let step = (step + d).clamp(0, (MAX_COPY_WAIT - MIN_COPY_WAIT) as i32 + 1) as u8;
+                self.copy_wait = if step == 0 { 0 } else { MIN_COPY_WAIT + step - 1 };
             }
             Field::Brightness => {
                 self.brightness = (self.brightness as i32 + d).clamp(MIN_BRIGHTNESS as i32, MAX_BRIGHTNESS as i32) as u8
@@ -832,6 +848,18 @@ mod tests {
         }
         let v7 = legacy(&Settings { decoder_board: true, ..Settings::default() }, 7, BODY_LEN);
         assert_eq!(Settings::decode(&v7).map(|s| (s.decoder_board, s.usb_out)), Some((true, UsbOut::Off)));
+    }
+
+    #[test]
+    fn copy_wait_steps_from_auto_and_round_trips() {
+        let mut s = Settings::default();
+        s.adjust(Field::CopyWait, 1);
+        assert_eq!(s.copy_wait, MIN_COPY_WAIT);
+        s.adjust(Field::CopyWait, 100);
+        assert_eq!(s.copy_wait, MAX_COPY_WAIT);
+        assert_eq!(Settings::decode(&s.encode(0)), Some(s));
+        s.adjust(Field::CopyWait, -100);
+        assert_eq!(s.copy_wait, 0);
     }
 
     #[test]
